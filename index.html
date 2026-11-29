@@ -586,15 +586,17 @@
   }
   window.addEventListener('resize', resize); resize();
 
-    function movePlayer(e) {
+      function movePlayer(e) {
     if (!gameActive) return;
+    if (e.target && e.target.closest('#score-tap-zone, .pause-btn')) return;
     if (e.cancelable) e.preventDefault();
-    let clientX = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
-        if (Number.isFinite(clientX)) {
+    let clientX = (e.touches && e.touches.length > 0) ? e.touches.item(0).clientX : e.clientX;
+    if (Number.isFinite(clientX)) {
       player.targetX = clientX - player.width / 2;
     }
-
   }
+
+
 
   window.addEventListener('mousemove', movePlayer);
   window.addEventListener('touchmove', movePlayer, { passive: false });
