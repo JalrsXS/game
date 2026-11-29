@@ -586,12 +586,15 @@
   }
   window.addEventListener('resize', resize); resize();
 
-  function movePlayer(e) {
+    function movePlayer(e) {
     if (!gameActive) return;
     if (e.cancelable) e.preventDefault();
-    let clientX = e.touches ? e.touches.clientX : e.clientX;
-    player.targetX = clientX - player.width / 2;
+    let clientX = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
+    if (typeof clientX === 'number') {
+      player.targetX = clientX - player.width / 2;
+    }
   }
+
   canvas.addEventListener('mousemove', movePlayer);
   canvas.addEventListener('touchmove', movePlayer, { passive: false });
   canvas.addEventListener('touchstart', movePlayer, { passive: false });
