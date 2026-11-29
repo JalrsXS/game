@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0514">
+<title>Ловец любви 💖</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%; margin: 0; overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 10%, #2c1442 0%, #11061e 50%, #030105 100%);
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  #game-container { position: fixed; inset: 0; z-index: 1; cursor: none; touch-action: none; display: none; }
+  canvas { display: block; }
+
+  .ui-layer {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none;
+    display: flex; flex-direction: column; padding: 15px;
+  }
+
+  .top-bar { 
+    display: flex; justify-content: space-between; align-items: flex-start; 
+    font-size: 20px; font-weight: 800; text-shadow: 0 0 10px rgba(255,100,150,0.8); 
+  }
+
+  #score-tap-zone { pointer-events: auto; cursor: default; padding: 4px 8px; border-radius: 10px; }
+  .lives { color: #ff4d7d; font-size: 22px; letter-spacing: 3px; margin-top: 5px; text-align: right; clear: both; }
+
+  .pause-btn {
+    background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%; width: 40px; height: 40px;
+    color: #fff; cursor: pointer; pointer-events: auto; display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s; font-size: 16px; font-weight: 900; letter-spacing: 1px; float: right; margin-bottom: 5px;
+  }
+  .pause-btn:active { background: rgba(255, 255, 255, 0.4); }
+
+  .message-popup {
+    position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%) scale(0.8);
+    background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 15px 25px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.3);
+    font-size: 20px; font-weight: 800; text-align: center; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    box-shadow: 0 10px 30px rgba(255,100,150,0.3); z-index: 5;
+  }
+  .message-popup.show { opacity: 1; transform: translate(-50%, -50%) scale(1); top: 25%; }
+
+  .screen {
+    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(10,5,20,0.95); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    text-align: center; padding: 20px;
+  }
+  .hidden { display: none !important; }
+  
+  .title { font-size: clamp(26px, 7vw, 42px); font-weight: 900; margin-bottom: 15px;
+    background: linear-gradient(120deg, #fff, #ffb3c6, #fff); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 20px rgba(255, 100, 150, 0.6)); }
+  
+  .rules-text { 
+    font-size: 15px; opacity: 0.9; margin-bottom: 15px; line-height: 1.5; 
+    background: rgba(255,255,255,0.05); padding: 15px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1);
+    max-width: 350px; width: 100%; text-align: left;
+  }
+
+  .btn {
+    padding: 15px 40px; border-radius: 999px; border: none; font-size: 20px; font-weight: 800; color: #fff;
+    background: linear-gradient(135deg, #ff4d7d, #ff8fa3); box-shadow: 0 10px 30px rgba(255, 77, 125, 0.5);
+    cursor: pointer; transition: transform 0.2s; width: 100%; max-width: 280px; margin-bottom: 10px;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn-secondary { background: rgba(255,255,255,0.1); box-shadow: none; border: 1px solid rgba(255,255,255,0.2); font-size: 16px; padding: 12px 20px; }
+  .btn-exit { background: #444; box-shadow: none; font-size: 16px; padding: 12px 30px; }
+
+  .stats-box {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 15px; padding: 15px 20px; margin-bottom: 20px; width: 100%; max-width: 350px;
+    font-size: 16px; line-height: 1.6; text-align: left;
+  }
+  .stats-box span { float: right; font-weight: 800; color: #ffb3c6; }
+
+  .auto-buy-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; width: 100%; max-width: 350px; }
+  .auto-buy-btn {
+    padding: 12px 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(0,0,0,0.3); color: #fff; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; display: flex; justify-content: space-between; align-items: center;
+  }
+  .auto-buy-btn.active { background: rgba(255, 77, 125, 0.2); border-color: #ff4d7d; box-shadow: 0 0 15px rgba(255, 77, 125, 0.3); }
+  .auto-buy-btn .check { opacity: 0; color: #ff4d7d; font-weight: 900; font-size: 20px;}
+  .auto-buy-btn.active .check { opacity: 1; }
+
+  .btn-group { display: flex; gap: 10px; width: 100%; max-width: 350px; margin-bottom: 15px; }
+  .grp-btn {
+    flex: 1; padding: 12px 5px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(0,0,0,0.3); color: #fff; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; text-align: center;
+  }
+  .grp-btn.active { background: rgba(255, 77, 125, 0.2); border-color: #ff4d7d; box-shadow: 0 0 15px rgba(255, 77, 125, 0.3); }
+  .settings-title { font-size: 14px; font-weight: 700; color: #ffb3c6; margin-bottom: 8px; text-align: left; width: 100%; max-width: 350px; }
+  #current-settings-display { font-size: 14px; color: #ffb3c6; margin-bottom: 20px; font-weight: 600; text-align: center;}
+
+  /* --- КАТ-СЦЕНА --- */
+  #ending-screen { z-index: 20; background: rgba(10,5,20,0.96); overflow: hidden; }
+  #fireworks-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 25; }
+  .ending-container { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; z-index: 22; }
+  
+  .digits-row { display: flex; align-items: center; justify-content: center; position: relative; gap: 10px; opacity: 0; transform: scale(0.7); transition: opacity 1s ease, transform 1s ease; }
+  .digits-row.visible { opacity: 1; transform: scale(1); }
+
+  .digit { font-size: 130px; font-weight: 900; line-height: 1; text-align: center; width: 78px; }
+  .d1 { color: #ffd700; text-shadow: 0 0 30px rgba(255,215,0,0.8); }
+
+  /* Блок строго для 6 и 9/7, чтобы черта _ подчеркивала ТОЛЬКО их */
+  .pair-69-box { position: relative; display: flex; align-items: center; gap: 10px; }
+  .d6 { color: #ff4d7d; text-shadow: 0 0 30px rgba(255,77,125,0.8); }
+  
+  .digit-slot { position: relative; width: 78px; height: 130px; display: flex; align-items: center; justify-content: center; overflow: visible; }
+  .digit-slot .digit { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  
+  .d9 { color: #4da6ff; text-shadow: 0 0 30px rgba(77,166,255,0.8); }
+  .d7 { color: #4da6ff; text-shadow: 0 0 30px rgba(77,166,255,0.8); opacity: 0; visibility: hidden; transform: translateY(-100vh); }
+
+  /* Желтая полоска строго по ширине пары 6 и 9 */
+  .underline { 
+    position: absolute; bottom: -18px; left: 0; width: 100%; height: 12px; background: #ffd700; 
+    transform: scaleX(0); transform-origin: center; border-radius: 6px;
+    box-shadow: 0 0 22px #ffd700; opacity: 0;
+  }
+
+  @keyframes shakeHard { 
+    0%, 100% { transform: translate(0, 0); } 
+    15% { transform: translate(-18px, 6px) rotate(-2.5deg); } 
+    30% { transform: translate(18px, -6px) rotate(2.5deg); } 
+    45% { transform: translate(-14px, -4px) rotate(-1.5deg); } 
+    60% { transform: translate(14px, 5px) rotate(1.5deg); } 
+    75% { transform: translate(-8px, 2px); } 
+  }
+  @keyframes bob6 { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-35px); } }
+  @keyframes bob7 { 0%, 100% { transform: translateY(-35px); } 50% { transform: translateY(0); } }
+  @keyframes explodeLeft { 0% { transform: scale(1); opacity: 1; } 100% { transform: translate(-140px, -120px) scale(2) rotate(-40deg); opacity: 0; } }
+  @keyframes explodeRight { 0% { transform: scale(1); opacity: 1; } 100% { transform: translate(140px, -120px) scale(2) rotate(40deg); opacity: 0; } }
+
+  #ending-text {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.7);
+    font-size: clamp(28px, 7vw, 44px); font-weight: 900; text-align: center;
+    color: #fff; opacity: 0; pointer-events: none; width: 90%; z-index: 30;
+    text-shadow: 0 0 15px #ff4d7d, 0 0 35px #ff9900, 0 0 60px #ffd700;
+    transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  #ending-text.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="canvas"></canvas>
+</div>
+
+<div class="ui-layer" id="ui-layer" style="display: none;">
+  <div class="top-bar">
+    <div id="score-tap-zone" onclick="handleSecretTap()">
+      <div>Счёт: <span id="score-display">0</span> / 169</div>
+    </div>
+    <div>
+      <button class="pause-btn" onclick="openPause()">❚❚</button>
+      <div class="lives" id="lives-display">💖💖💖</div>
+    </div>
+  </div>
+</div>
+
+<div class="message-popup" id="popup">Сообщение</div>
+
+<!-- Главное меню -->
+<div class="screen" id="start-screen">
+  <div class="title">Ловец любви 💖</div>
+  <div class="rules-text">
+    <b>Правила:</b><br>
+    • Лови 💖 (+1 очко) и 💝 (+3 очка).<br>
+    • Избегай 💔 (теряешь 1 жизнь).<br>
+    • Собери <b>169 очков</b> для сюрприза!
+  </div>
+  <div id="current-settings-display">Авто: Не выбрано</div>
+  <button class="btn" onclick="startGame()">Играть</button>
+  <button class="btn btn-secondary" onclick="openSettings('start-screen')">⚙️ Настройки</button>
+</div>
+
+<!-- Экран настроек -->
+<div class="screen hidden" id="settings-screen">
+  <div class="title" style="font-size: 26px; margin-bottom: 15px;">Настройки</div>
+  
+  <div class="settings-title">Автомат покупки жизней:</div>
+  <div class="auto-buy-group">
+    <div class="auto-buy-btn" data-mode="none" onclick="selectMode('none')">Никогда не покупать <span class="check">✓</span></div>
+    <div class="auto-buy-btn" data-mode="2" onclick="selectMode('2')">Покупать при 2 ❤️ <span class="check">✓</span></div>
+    <div class="auto-buy-btn" data-mode="1" onclick="selectMode('1')">Покупать при 1 ❤️ <span class="check">✓</span></div>
+    <div class="auto-buy-btn" data-mode="0" onclick="selectMode('0')">Покупать при 0 ❤️ (Сейв) <span class="check">✓</span></div>
+  </div>
+
+  <div class="settings-title" id="buy-amount-title" style="display: none;">Сколько жизней покупать? (1 = 42 очка)</div>
+  <div class="btn-group" id="buy-amount-group" style="display: none;">
+    <div class="grp-btn active" id="btn-buy-1" onclick="selectBuyAmount(1)">1 ❤️ (42)</div>
+    <div class="grp-btn" id="btn-buy-2" onclick="selectBuyAmount(2)">2 ❤️ (84)</div>
+    <div class="grp-btn" id="btn-buy-3" onclick="selectBuyAmount(3)">3 ❤️ (126)</div>
+  </div>
+
+  <div class="settings-title">Если не хватает очков?</div>
+  <div class="btn-group" style="margin-bottom: 25px;">
+    <div class="grp-btn active" id="btn-debt-off" onclick="selectDebt(false)">Без долга</div>
+    <div class="grp-btn" id="btn-debt-on" onclick="selectDebt(true)">Играть в долг</div>
+  </div>
+
+  <button class="btn" onclick="saveSettings()">Сохранить</button>
+</div>
+
+<div class="screen hidden" id="pause-screen">
+  <div class="title">Пауза ❚❚</div>
+  <div id="pause-settings-info" style="font-size: 14px; color: #ffb3c6; margin-bottom: 20px;">Настройки: ...</div>
+  <button class="btn" onclick="resumeGame()">Продолжить</button>
+  <button class="btn btn-secondary" onclick="openSettings('pause-screen')">⚙️ Настройки</button>
+  <button class="btn btn-secondary" onclick="startGame()">Начать заново</button>
+  <button class="btn btn-exit" onclick="exitToMenu()">Выйти в меню</button>
+</div>
+
+<div class="screen hidden" id="win-screen">
+  <div class="title">Ты выиграла! 🏆</div>
+  <div class="stats-box">
+    <div>Поймано сердец 💖: <span id="stat-hearts-win">0</span></div>
+    <div>Поймано розовых 💝: <span id="stat-pinks-win">0</span></div>
+    <div>Поймано разбитых 💔: <span id="stat-broken-win">0</span></div>
+    <div style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">
+      Покупок жизней: <span id="stat-buys-win">0</span>
+    </div>
+  </div>
+  <div class="final-text" style="font-size: 18px; margin-bottom: 20px;">
+    Ты поймала все мои сердечки...<br><br>
+    Но самое главное — ты уже давно украла моё. 💖<br><br>
+    Я тебя очень сильно люблю!
+  </div>
+  <button class="btn" onclick="startGame()">Играть ещё раз</button>
+  <button class="btn btn-exit" onclick="exitToMenu()">В главное меню</button>
+</div>
+
+<div class="screen hidden" id="lose-screen">
+  <div class="title">Ой! 💔</div>
+  <div class="stats-box">
+    <div>Поймано сердец 💖: <span id="stat-hearts-lose">0</span></div>
+    <div>Поймано розовых 💝: <span id="stat-pinks-lose">0</span></div>
+    <div>Поймано разбитых 💔: <span id="stat-broken-lose">0</span></div>
+    <div style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">
+      Покупок жизней: <span id="stat-buys-lose">0</span>
+    </div>
+  </div>
+  <div class="final-text" style="font-size: 18px; margin-bottom: 20px;">Ты упустила немного любви...<br>Но не переживай, у меня её для тебя бесконечно!</div>
+  <button class="btn" onclick="startGame()">Попробовать снова</button>
+  <button class="btn btn-exit" onclick="exitToMenu()">В главное меню</button>
+</div>
+
+<div class="screen hidden" id="ending-screen">
+  <canvas id="fireworks-canvas"></canvas>
+  <div class="ending-container" id="end-container">
+    <div class="digits-row" id="digits-row">
+      <div class="digit d1" id="d1">1</div>
+      <div class="pair-69-box" id="pair-69">
+        <div class="digit d6" id="d6">6</div>
+        <div class="digit-slot">
+          <div class="digit d9" id="d9">9</div>
+          <div class="digit d7" id="d7">7</div>
+        </div>
+        <div class="underline" id="underline"></div>
+      </div>
+    </div>
+    <div id="ending-text">Ты — моя вселенная! 💖</div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const fwCanvas = document.getElementById('fireworks-canvas');
+  const fwCtx = fwCanvas.getContext('2d');
+  
+  let W, H, DPR;
+  let gameActive = false;
+  let gatheringActive = false;
+  let gatherProgress = 0;
+  let gatherHearts = [];
+  let endingInProgress = false;
+  let score = 0;
+  let lives = 3;
+  let particles = [];
+  let floatingTexts = [];
+  let items = [];
+  let fwParticles = [];
+  let fwActive = false;
+  let spawnTimer = 0;
+  let spawnInterval = 78;
+  let gameSpeed = 1.75;
+  let lastTime = 0;
+  let screenShake = 0;
+  let messageTimer = null;
+  let endingTimers = [];
+  let lastGoodX = null;
+
+  let secretTaps = 0;
+  let secretTapTimer = null;
+
+  const LIFE_BASE_COST = 42;
+  let autoBuyMode = null; 
+  let debtEnabled = false;
+  let livesToBuy = 1;
+  let prevScreen = 'start-screen';
+
+  let tempAutoBuy = null;
+  let tempDebt = false;
+  let tempLivesToBuy = 1;
+
+  let stats = { hearts: 0, pinks: 0, broken: 0, buys: 0 };
+  const player = { x: 0, y: 0, width: 105, height: 42, targetX: 0, speed: 0.32, pulse: 0 };
+  const scoreDisplay = document.getElementById('score-display');
+  const livesDisplay = document.getElementById('lives-display');
+  const popup = document.getElementById('popup');
+  const settingsDisplay = document.getElementById('current-settings-display');
+  const pauseSettingsInfo = document.getElementById('pause-settings-info');
+
+  const goodPhrases = [
+
+    "Ты лучшая! 💖", "Я тебя люблю! 💕", "Ты моё солнце ☀️", "С тобой тепло 🤗", "Ты умница! ✨", 
+    "Моя радость 💝", "Ты моё вдохновение 🌟", "Красотка! 😍", "Любимая моя 💖", 
+    "Я с тобой! 🥰", "Ты самая-самая! 💕", "Обнимаю крепко! 🤗", "Горжусь тобой! ✨", 
+    "Ты чудо! 💫", "Мой любимый человечек ❤️", "Счастье моё! 🌸", "Ты невероятная! ✨", "Ты моя вселенная! 🌌"
+  ];
+  const badPhrases = [
+    "Соберись, малышка! 💪", "Ты справишься! 🚀", "Не грусти! 🤗", "Всё получится! 🌟", "Я верю в тебя! ✨",
+    "Давай еще разок! 🔥", "Не сдавайся! 💖", "Ты сильная! 💪", "Выше нос! ☀️", "Я рядом! 🤝"
+  ];
+  const debtPhrases = [
+    "Долг - ерунда! 💸", "Прорвемся! 🔥", "Ты справишься, я верю! 🌟", "Не расстраивайся! 🤗", 
+    "Всё отобьем! 💪", "Главное, что ты рядом! 🥰", "Минус - это просто цифры! 😉"
+  ];
+
+  let shuffledGood = [], shuffledBad = [], shuffledDebt = [];
+
+  function shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function getRandom(arr, shuffledArr) {
+    if (shuffledArr.length === 0) shuffledArr.push(...shuffleArray(arr));
+    return shuffledArr.pop();
+  }
+
+  function clearEndingTimers() {
+    endingTimers.forEach(id => clearTimeout(id));
+    endingTimers = [];
+    endingInProgress = false;
+    gatheringActive = false;
+    fwActive = false;
+    fwParticles = [];
+  }
+
+  function addEndingTimer(fn, delay) {
+    const id = setTimeout(fn, delay);
+    endingTimers.push(id);
+    return id;
+  }
+
+  window.openSettings = function(fromScreen) {
+    prevScreen = fromScreen;
+    document.getElementById(fromScreen).classList.add('hidden');
+    document.getElementById('settings-screen').classList.remove('hidden');
+    tempAutoBuy = autoBuyMode; tempDebt = debtEnabled; tempLivesToBuy = livesToBuy;
+    updateSettingsUI();
+  };
+
+  window.selectMode = function(mode) {
+    tempAutoBuy = mode;
+    tempLivesToBuy = 1;
+    updateSettingsUI();
+  };
+  window.selectDebt = function(isDebt) { tempDebt = isDebt; updateSettingsUI(); };
+  window.selectBuyAmount = function(amount) { tempLivesToBuy = amount; updateSettingsUI(); };
+
+  function updateSettingsUI() {
+    document.querySelectorAll('.auto-buy-btn').forEach(btn => {
+      btn.classList.toggle('active', tempAutoBuy !== null && btn.getAttribute('data-mode') === tempAutoBuy);
+    });
+    document.getElementById('btn-debt-off').classList.toggle('active', !tempDebt);
+    document.getElementById('btn-debt-on').classList.toggle('active', tempDebt);
+
+    const buyTitle = document.getElementById('buy-amount-title');
+    const buyGroup = document.getElementById('buy-amount-group');
+    const btn1 = document.getElementById('btn-buy-1');
+    const btn2 = document.getElementById('btn-buy-2');
+    const btn3 = document.getElementById('btn-buy-3');
+
+    if (tempAutoBuy === '0' || tempAutoBuy === '1') {
+      buyTitle.style.display = 'block';
+      buyGroup.style.display = 'flex';
+      btn1.style.display = 'block';
+      btn2.style.display = 'block';
+      btn3.style.display = (tempAutoBuy === '0') ? 'block' : 'none';
+      if (tempAutoBuy === '1' && tempLivesToBuy > 2) tempLivesToBuy = 1;
+    } else {
+      buyTitle.style.display = 'none';
+      buyGroup.style.display = 'none';
+    }
+
+    btn1.classList.toggle('active', tempLivesToBuy === 1);
+    btn2.classList.toggle('active', tempLivesToBuy === 2);
+    btn3.classList.toggle('active', tempLivesToBuy === 3);
+  }
+
+  window.saveSettings = function() {
+    autoBuyMode = tempAutoBuy; debtEnabled = tempDebt; livesToBuy = tempLivesToBuy;
+    updateMenuStatus();
+    document.getElementById('settings-screen').classList.add('hidden');
+    document.getElementById(prevScreen).classList.remove('hidden');
+  };
+
+  window.openPause = function() {
+    if (!gameActive || endingInProgress || gatheringActive) return;
+    gameActive = false;
+    let modeStr = !autoBuyMode ? 'Не выбрано' : (autoBuyMode === 'none' ? 'Никогда' : `При ${autoBuyMode} ❤️`);
+    let countStr = (autoBuyMode === '0' || autoBuyMode === '1') ? ` (по ${livesToBuy} шт)` : '';
+    pauseSettingsInfo.innerText = `Авто: ${modeStr}${countStr} | Долг: ${debtEnabled ? 'Вкл' : 'Выкл'}`;
+    document.getElementById('pause-screen').classList.remove('hidden');
+  };
+
+  window.resumeGame = function() {
+    document.getElementById('pause-screen').classList.add('hidden');
+    gameActive = true; lastTime = performance.now();
+    requestAnimationFrame(update);
+  };
+
+  window.exitToMenu = function() {
+    gameActive = false;
+    clearEndingTimers();
+    document.getElementById('game-container').style.display = 'none';
+    document.getElementById('ui-layer').style.display = 'none';
+    document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+    document.getElementById('start-screen').classList.remove('hidden');
+  };
+
+  window.startGame = function() {
+    clearEndingTimers();
+    document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+    document.getElementById('game-container').style.display = 'block';
+    document.getElementById('ui-layer').style.display = 'flex'; 
+    
+    score = 0; lives = 3; items = []; particles = []; floatingTexts = [];
+    spawnTimer = 0; spawnInterval = 78; gameSpeed = 1.75; screenShake = 0; lastGoodX = null;
+    stats = { hearts: 0, pinks: 0, broken: 0, buys: 0 };
+    shuffledGood = []; shuffledBad = []; shuffledDebt = [];
+    
+    player.x = W / 2 - player.width / 2; player.targetX = player.x; player.pulse = 0;
+    scoreDisplay.innerText = score;
+    livesDisplay.innerText = '💖💖💖';
+    
+    gameActive = true; lastTime = performance.now();
+    requestAnimationFrame(update);
+  };
+  window.handleSecretTap = function() {
+    if (!gameActive || endingInProgress || gatheringActive) return;
+    secretTaps++;
+    clearTimeout(secretTapTimer);
+    secretTapTimer = setTimeout(() => { secretTaps = 0; }, 1500);
+    if (secretTaps >= 7) {
+      secretTaps = 0;
+      score = 169;
+      scoreDisplay.innerText = score;
+      startGatherSequence();
+    }
+  };
+
+  function startGatherSequence() {
+    if (gatheringActive || endingInProgress) return;
+    gameActive = false;
+    gatheringActive = true;
+    gatherProgress = 0;
+
+    gatherHearts = items
+      .filter(it => it.type !== 'broken')
+      .map(it => ({ startX: it.x, startY: it.y, x: it.x, y: it.y, emoji: it.type === 'pink' ? '💝' : '💖' }));
+
+    for (let i = 0; i < 14; i++) {
+      const ang = (Math.PI * 2 * i) / 14;
+      const r = Math.min(W, H) * 0.42;
+      gatherHearts.push({
+        startX: W / 2 + Math.cos(ang) * r,
+        startY: H / 2 + Math.sin(ang) * r,
+        x: 0, y: 0,
+        emoji: i % 3 === 0 ? '💝' : '💖'
+      });
+    }
+    items = [];
+    lastTime = performance.now();
+    requestAnimationFrame(updateGather);
+  }
+
+  function updateGather(time) {
+    if (!gatheringActive) return;
+    const dt = Math.min((time - lastTime) / 16.667, 2);
+    lastTime = time;
+
+    gatherProgress += 0.016 * dt;
+    const t = Math.min(1, gatherProgress);
+    const ease = 1 - Math.pow(1 - t, 3);
+
+    ctx.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2;
+
+    if (t < 0.72) {
+      const p = t / 0.72;
+      const e = 1 - Math.pow(1 - p, 3);
+      gatherHearts.forEach(h => {
+        h.x = h.startX + (cx - h.startX) * e;
+        h.y = h.startY + (cy - h.startY) * e;
+        ctx.save();
+        ctx.globalAlpha = 1 - p * 0.4;
+        ctx.font = (34 * (1 - p * 0.3)) + 'px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(h.emoji, h.x, h.y);
+        ctx.restore();
+      });
+    }
+
+    const heartAlpha = t < 0.3 ? t / 0.3 : (t > 0.78 ? Math.max(0, 1 - (t - 0.78) / 0.22) : 1);
+    const heartScale = 0.4 + ease * 1.15;
+    if (heartAlpha > 0) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(heartScale, heartScale);
+      ctx.globalAlpha = heartAlpha;
+      ctx.shadowColor = '#ff4d7d';
+      ctx.shadowBlur = 35;
+      ctx.font = '110px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('💖', 0, 0);
+      ctx.restore();
+    }
+
+    if (t >= 1) {
+      gatheringActive = false;
+      playEnding();
+      return;
+    }
+    requestAnimationFrame(updateGather);
+  }
+
+  function updateMenuStatus() {
+    let modeText = { 'none': 'Никогда', '2': 'При 2 ❤️', '1': 'При 1 ❤️', '0': 'При 0 ❤️' };
+    if (!autoBuyMode) {
+      settingsDisplay.innerText = 'Авто: Не выбрано';
+      return;
+    }
+    let text = `Авто: ${modeText[autoBuyMode]}`;
+    if (autoBuyMode === '0' || autoBuyMode === '1') text += ` (по ${livesToBuy} шт)`;
+    if (debtEnabled) text += " | Долг: Вкл";
+    settingsDisplay.innerText = text;
+  }
+  updateMenuStatus();
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    fwCanvas.width = W * DPR; fwCanvas.height = H * DPR;
+    fwCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    player.y = H - 72; 
+    if (!gameActive) {
+      player.x = W / 2 - player.width / 2;
+      player.targetX = player.x;
+    }
+  }
+  window.addEventListener('resize', resize); resize();
+
+  function movePlayer(e) {
+    if (!gameActive) return;
+    if (e.cancelable) e.preventDefault();
+    let clientX = e.touches ? e.touches.clientX : e.clientX;
+    player.targetX = clientX - player.width / 2;
+  }
+  canvas.addEventListener('mousemove', movePlayer);
+  canvas.addEventListener('touchmove', movePlayer, { passive: false });
+  canvas.addEventListener('touchstart', movePlayer, { passive: false });
+
+  function spawnItem() {
+    if (!gameActive) return;
+    const rand = Math.random();
+    let type = 'heart';
+    if (rand > 0.84) type = 'pink';
+    else if (rand < 0.11) type = 'broken';
+
+    const margin = 52;
+    let spawnX;
+
+    if (type !== 'broken') {
+      if (lastGoodX === null) {
+        spawnX = Math.random() * (W - margin * 2) + margin;
+      } else {
+        const maxReach = Math.min(W * 0.42, 240);
+        const minX = Math.max(margin, lastGoodX - maxReach);
+        const maxX = Math.min(W - margin, lastGoodX + maxReach);
+        spawnX = minX + Math.random() * (maxX - minX);
+      }
+      lastGoodX = spawnX;
+    } else {
+      let attempts = 0;
+      do {
+        spawnX = Math.random() * (W - margin * 2) + margin;
+        attempts++;
+      } while (lastGoodX !== null && Math.abs(spawnX - lastGoodX) < 115 && attempts < 10);
+    }
+
+    items.push({
+      x: spawnX, y: -50, type: type, size: (type === 'pink') ? 42 : 40,
+      speed: gameSpeed + Math.random() * 1.1, rot: 0, rotSpeed: (Math.random() - 0.5) * 0.04
+    });
+  }
+
+  function drawEnvelope(x, y, w, h, pulse) {
+    ctx.save();
+    const scale = 1 + pulse * 0.14;
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.scale(scale, scale);
+
+    const hw = w / 2, hh = h / 2;
+    ctx.shadowColor = '#ff4d7d'; ctx.shadowBlur = 18;
+    ctx.fillStyle = '#fff5f8'; ctx.strokeStyle = '#ff4d7d'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-hw, -hh, w, h, 8); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = 'rgba(255, 77, 125, 0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-hw + 3, hh - 3); ctx.lineTo(-10, 0);
+    ctx.moveTo(hw - 3, hh - 3); ctx.lineTo(10, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffe0ea'; ctx.strokeStyle = '#ff4d7d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-hw + 2, -hh + 2); ctx.lineTo(0, 4); ctx.lineTo(hw - 2, -hh + 2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('❤️', 0, 3);
+    ctx.restore();
+  }
+
+  function createExplosion(x, y, color) {
+    for (let i = 0; i < 15; i++) {
+      particles.push({
+        x: x, y: y, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8,
+        life: 1, color: color, size: Math.random() * 5 + 2
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 1, vy: -1.6 });
+  }
+
+  function showMessage(text) {
+    popup.innerText = text;
+    popup.classList.add('show');
+    if (messageTimer) clearTimeout(messageTimer);
+    messageTimer = setTimeout(() => popup.classList.remove('show'), 2500);
+  }
+
+  function updateStatsUI() {
+    document.getElementById('stat-hearts-win').innerText = stats.hearts;
+    document.getElementById('stat-pinks-win').innerText = stats.pinks;
+    document.getElementById('stat-broken-win').innerText = stats.broken;
+    document.getElementById('stat-buys-win').innerText = stats.buys;
+    document.getElementById('stat-hearts-lose').innerText = stats.hearts;
+    document.getElementById('stat-pinks-lose').innerText = stats.pinks;
+    document.getElementById('stat-broken-lose').innerText = stats.broken;
+    document.getElementById('stat-buys-lose').innerText = stats.buys;
+  }
+
+  function handleLifeLoss() {
+    lives--;
+    screenShake = 12;
+    let threshold = (!autoBuyMode || autoBuyMode === 'none') ? -1 : parseInt(autoBuyMode);
+    if (threshold >= 0 && lives <= threshold) {
+      let amount = (autoBuyMode === '0' || autoBuyMode === '1') ? livesToBuy : 1;
+      let currentCost = amount * LIFE_BASE_COST;
+      if (score >= currentCost || debtEnabled) {
+        score -= currentCost;
+        lives = Math.min(3, lives + amount);
+        stats.buys++;
+        scoreDisplay.innerText = score;
+        livesDisplay.innerText = '💖'.repeat(lives) + '🖤'.repeat(3 - lives);
+        createExplosion(W/2, H - 100, '#ffd700');
+        addFloatingText(player.x + player.width / 2, player.y - 20, `+${amount} ❤️`, '#ffd700');
+        showMessage(score < 0 ? getRandom(debtPhrases, shuffledDebt) : `Куплено ${amount} ❤️ (-${currentCost})`);
+        return; 
+      }
+    }
+
+    livesDisplay.innerText = '💖'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+    if (lives > 0) showMessage(getRandom(badPhrases, shuffledBad));
+
+    if (lives <= 0) {
+      gameActive = false;
+      document.getElementById('game-container').style.display = 'none';
+      document.getElementById('ui-layer').style.display = 'none';
+      updateStatsUI();
+      document.getElementById('lose-screen').classList.remove('hidden');
+    }
+  }
+  function launchFireworkBurst(x, y) {
+    const colors = ['#ff4d7d', '#ffd700', '#4da6ff', '#ff8fa3', '#fff', '#a855f7'];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    for (let i = 0; i < 48; i++) {
+      const angle = (Math.PI * 2 * i) / 48 + (Math.random() - 0.5) * 0.15;
+      const speed = 2.5 + Math.random() * 5.5;
+      fwParticles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        alpha: 1,
+        color,
+        size: 2.5 + Math.random() * 2.5
+      });
+    }
+  }
+
+  function updateFireworks() {
+    if (!fwActive && fwParticles.length === 0) return;
+    fwCtx.clearRect(0, 0, W, H);
+    for (let i = fwParticles.length - 1; i >= 0; i--) {
+      const p = fwParticles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08;
+      p.vx *= 0.98;
+      p.alpha -= 0.016;
+      if (p.alpha <= 0) { fwParticles.splice(i, 1); continue; }
+      fwCtx.save();
+      fwCtx.globalAlpha = p.alpha;
+      fwCtx.fillStyle = p.color;
+      fwCtx.shadowColor = p.color;
+      fwCtx.shadowBlur = 10;
+      fwCtx.beginPath();
+      fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      fwCtx.fill();
+      fwCtx.restore();
+    }
+    requestAnimationFrame(updateFireworks);
+  }
+
+  function playEnding() {
+    gameActive = false;
+    clearEndingTimers();
+    endingInProgress = true;
+    document.getElementById('game-container').style.display = 'none';
+    document.getElementById('ui-layer').style.display = 'none'; 
+
+    const endScreen = document.getElementById('ending-screen');
+    const endContainer = document.getElementById('end-container');
+    const digitsRow = document.getElementById('digits-row');
+    const d1 = document.getElementById('d1');
+    const d6 = document.getElementById('d6');
+    const d9 = document.getElementById('d9');
+    const d7 = document.getElementById('d7');
+    const underline = document.getElementById('underline');
+    const endText = document.getElementById('ending-text');
+
+    fwCtx.clearRect(0, 0, W, H);
+    digitsRow.classList.remove('visible');
+    d1.style.transition = 'none'; d1.style.transform = 'none'; d1.style.opacity = '1'; d1.style.marginLeft = '0px'; d1.style.display = 'block';
+    d6.style.animation = 'none'; d6.style.opacity = '1';
+    d9.style.transition = 'none'; d9.style.transform = 'none'; d9.style.opacity = '1';
+    d7.style.transition = 'none'; d7.style.transform = 'translateY(-100vh)'; d7.style.opacity = '0'; d7.style.visibility = 'hidden'; d7.style.animation = 'none';
+    underline.style.transition = 'none'; underline.style.transform = 'translateY(0) scaleX(0)'; underline.style.opacity = '0';
+    endContainer.style.animation = 'none';
+    endText.classList.remove('show');
+
+    endScreen.classList.remove('hidden');
+    void endScreen.offsetWidth;
+
+    addEndingTimer(() => {
+      digitsRow.classList.add('visible');
+
+      addEndingTimer(() => {
+        d1.style.transition = 'transform 0.6s ease-in, opacity 0.6s ease-in, margin-left 0.6s ease-in';
+        d1.style.transform = 'translateY(140px) scale(0.5)';
+        d1.style.opacity = '0';
+        d1.style.marginLeft = '-88px';
+
+        addEndingTimer(() => {
+          d1.style.display = 'none';
+          underline.style.transition = 'transform 0.45s ease-out, opacity 0.3s';
+          underline.style.opacity = '1';
+          underline.style.transform = 'translateY(0) scaleX(1)';
+
+          addEndingTimer(() => {
+            underline.style.transition = 'transform 0.45s cubic-bezier(0.55, 0.055, 0.675, 0.19), opacity 0.45s';
+            underline.style.transform = 'translateY(260px) scaleX(1)';
+            underline.style.opacity = '0';
+
+            addEndingTimer(() => {
+              endContainer.style.animation = 'shakeHard 0.65s ease-in-out';
+
+              addEndingTimer(() => {
+                d9.style.transition = 'transform 0.6s ease-in, opacity 0.55s';
+                d9.style.transform = 'translateY(260px) rotate(35deg)';
+                d9.style.opacity = '0';
+
+                addEndingTimer(() => {
+                  d7.style.visibility = 'visible';
+                  d7.style.opacity = '1';
+                  void d7.offsetWidth;
+                  d7.style.transition = 'transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
+                  d7.style.transform = 'translateY(0)';
+
+                  addEndingTimer(() => {
+                    d6.style.animation = 'bob6 0.45s ease-in-out infinite alternate';
+                    d7.style.animation = 'bob7 0.45s ease-in-out infinite alternate';
+
+                    addEndingTimer(() => {
+                      d6.style.animation = 'explodeLeft 0.5s ease-out forwards';
+                      d7.style.animation = 'explodeRight 0.5s ease-out forwards';
+
+                      fwActive = true;
+                      updateFireworks();
+                      launchFireworkBurst(W * 0.5, H * 0.48);
+                      addEndingTimer(() => launchFireworkBurst(W * 0.28, H * 0.35), 250);
+                      addEndingTimer(() => launchFireworkBurst(W * 0.72, H * 0.35), 450);
+                      addEndingTimer(() => launchFireworkBurst(W * 0.35, H * 0.62), 750);
+                      addEndingTimer(() => launchFireworkBurst(W * 0.65, H * 0.62), 950);
+                      addEndingTimer(() => launchFireworkBurst(W * 0.5, H * 0.3), 1250);
+
+                      endText.classList.add('show');
+
+                      addEndingTimer(() => {
+                        fwActive = false;
+                        endingInProgress = false;
+                        endScreen.classList.add('hidden');
+                        updateStatsUI();
+                        document.getElementById('win-screen').classList.remove('hidden');
+                      }, 4200);
+                    }, 1500);
+                  }, 520);
+                }, 480);
+              }, 220);
+            }, 420);
+          }, 1400);
+        }, 620);
+      }, 1500);
+    }, 200);
+  }
+
+  function update(time) {
+    if (!gameActive) return;
+    const dt = Math.min((time - lastTime) / 16.667, 2);
+    lastTime = time;
+
+    ctx.save();
+    if (screenShake > 0.5) {
+      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+      screenShake *= Math.pow(0.85, dt);
+    }
+
+    ctx.clearRect(-20, -20, W + 40, H + 40);
+    player.x += (player.targetX - player.x) * player.speed * dt;
+    if (player.x < 0) player.x = 0;
+    if (player.x > W - player.width) player.x = W - player.width;
+    if (player.pulse > 0) player.pulse = Math.max(0, player.pulse - 0.08 * dt);
+
+    spawnTimer += dt;
+    if (spawnTimer > spawnInterval) {
+      spawnItem();
+      spawnTimer = 0;
+      if (score > 40) spawnInterval = Math.max(54, 78 - score * 0.14);
+    }
+
+    drawEnvelope(player.x, player.y, player.width, player.height, player.pulse);
+
+    for (let i = items.length - 1; i >= 0; i--) {
+      let item = items[i];
+      item.y += item.speed * dt;
+      item.rot += item.rotSpeed * dt;
+
+      let hit = (item.y + item.size/2 > player.y - 8 && item.y - item.size/2 < player.y + player.height + 8 &&
+                 item.x > player.x - 18 && item.x < player.x + player.width + 18);
+
+      if (hit) {
+        items.splice(i, 1);
+        player.pulse = 1;
+        if (item.type === 'broken') {
+          stats.broken++;
+          createExplosion(item.x, item.y, '#666');
+          addFloatingText(item.x, item.y, '-1 ❤️', '#ff4d7d');
+          handleLifeLoss();
+          if (!gameActive) { ctx.restore(); return; }
+        } else if (item.type === 'pink') {
+          score += 3; stats.pinks++;
+          createExplosion(item.x, item.y, '#ff69b4');
+          addFloatingText(item.x, item.y, '+3', '#ffb3c6');
+          if (Math.random() < 0.22) showMessage(getRandom(goodPhrases, shuffledGood));
+        } else {
+          score += 1; stats.hearts++;
+          createExplosion(item.x, item.y, '#ff4d7d');
+          addFloatingText(item.x, item.y, '+1', '#fff');
+          if (Math.random() < 0.2) showMessage(getRandom(goodPhrases, shuffledGood));
+        }
+        
+        if (score >= 169) {
+          score = 169;
+          scoreDisplay.innerText = score;
+          ctx.restore();
+          startGatherSequence();
+          return;
+        }
+        scoreDisplay.innerText = score;
+        continue;
+      }
+
+      ctx.save();
+      ctx.translate(item.x, item.y);
+      ctx.rotate(item.rot);
+      ctx.font = item.size + 'px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.shadowColor = (item.type === 'pink') ? '#ff69b4' : '#ff4d7d'; 
+      ctx.shadowBlur = 15;
+      ctx.fillText((item.type === 'pink') ? '💝' : (item.type === 'broken') ? '💔' : '💖', 0, 0);
+      ctx.restore();
+
+      if (item.y > H + 50) {
+        items.splice(i, 1);
+        if (item.type !== 'broken') {
+          createExplosion(item.x, H - 10, '#444');
+          addFloatingText(item.x, H - 30, 'Упущено 💔', '#aaa');
+          handleLifeLoss();
+          if (!gameActive) { ctx.restore(); return; }
+        }
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      let p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.2 * dt; p.life -= 0.03 * dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      let ft = floatingTexts[i];
+      ft.y += ft.vy * dt; ft.life -= 0.025 * dt;
+      if (ft.life <= 0) { floatingTexts.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, ft.life);
+      ctx.font = '900 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+    requestAnimationFrame(update);
+  }
+</script>
+</body>
+</html>
