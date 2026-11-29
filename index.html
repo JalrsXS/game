@@ -590,9 +590,10 @@
     if (!gameActive) return;
     if (e.cancelable) e.preventDefault();
     let clientX = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
-    if (typeof clientX === 'number') {
+        if (Number.isFinite(clientX)) {
       player.targetX = clientX - player.width / 2;
     }
+
   }
 
   window.addEventListener('mousemove', movePlayer);
