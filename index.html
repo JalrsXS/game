@@ -595,9 +595,9 @@
     }
   }
 
-  canvas.addEventListener('mousemove', movePlayer);
-  canvas.addEventListener('touchmove', movePlayer, { passive: false });
-  canvas.addEventListener('touchstart', movePlayer, { passive: false });
+  window.addEventListener('mousemove', movePlayer);
+  window.addEventListener('touchmove', movePlayer, { passive: false });
+  window.addEventListener('touchstart', movePlayer, { passive: false });
 
   function spawnItem() {
     if (!gameActive) return;
